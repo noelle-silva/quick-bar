@@ -525,10 +525,7 @@ async function ensureNodeModulesCached(worktree, depsStore, depsDir, env) {
   await fsp.writeFile(stampPath, `${lockHash}\n`, 'utf8')
 }
 
-async function cmdDeps() {
-  const worktree = requireEnv('EUCLI_CF_WORKTREE')
-  const depsDir = requireEnv('EUCLI_CF_DEPS_DIR')
-  const depsStore = requireEnv('EUCLI_CF_DEPS_STORE')
+async function prepareDepsLayout(depsDir, depsStore) {
   for (const dir of [
     depsDir,
     path.join(depsStore, 'npm'),
@@ -539,6 +536,13 @@ async function cmdDeps() {
   ]) {
     await fsp.mkdir(dir, { recursive: true })
   }
+}
+
+async function cmdDeps() {
+  const worktree = requireEnv('EUCLI_CF_WORKTREE')
+  const depsDir = requireEnv('EUCLI_CF_DEPS_DIR')
+  const depsStore = requireEnv('EUCLI_CF_DEPS_STORE')
+  await prepareDepsLayout(depsDir, depsStore)
 
   const env = toolchainEnv(depsStore)
   await ensureNodeModulesCached(worktree, depsStore, depsDir, env)
@@ -654,6 +658,99 @@ async function cmdBuild() {
     return {
       packageDir,
       executable: path.join(packageDir, entryExe),
+    }
+  } finally {
+    await cleanupWorktreeIntermediates(worktree)
+    restoreIdenticalLineEndings(lineSnap)
+  }
+}
+
+// 与仓内 v5 打包库同源的动态装载：复用同一份装配、校验与打包实现，避免胶水层复制规则。
+async function loadPackagingLib() {
+  const lib = await import(new URL('../../scripts/lib/v5-app-packaging.mjs', import.meta.url).href)
+  const validation = await import(new URL('../../scripts/lib/v5-app-artifact-validation.mjs', import.meta.url).href)
+  const devTool = await import(new URL('../../.fast-window-dev-protocol/fast-window-dev-tool.mjs', import.meta.url).href)
+  return {
+    loadAppConfig: lib.loadAppConfig,
+    loadV5AppVersion: lib.loadV5AppVersion,
+    validateV5AppWindowsExecutableMetadata: validation.validateV5AppWindowsExecutableMetadata,
+    packZipDirectory: devTool.packZipDirectory,
+  }
+}
+
+function buildPackageManifest(config, version) {
+  return {
+    type: config.type,
+    id: config.id,
+    name: config.name,
+    description: config.description,
+    version,
+    package: {
+      windowsExecutable: config.executable,
+      icon: config.icon,
+    },
+    commands: config.commands || [],
+  }
+}
+
+async function cmdPackage() {
+  const worktree = requireEnv('EUCLI_CF_WORKTREE')
+  const buildDir = requireEnv('EUCLI_CF_BUILD_DIR')
+  const depsDir = requireEnv('EUCLI_CF_DEPS_DIR')
+  const depsStore = requireEnv('EUCLI_CF_DEPS_STORE')
+
+  await prepareDepsLayout(depsDir, depsStore)
+  await ensureNodeModulesCached(worktree, depsStore, depsDir, toolchainEnv(depsStore))
+
+  const releaseCargoTargetDir = path.join(buildDir, 'release-cargo-target')
+  const releaseStageDir = path.join(buildDir, 'release-stage')
+  const releasePackageDir = path.join(releaseStageDir, 'package')
+  const releaseOutDir = path.join(buildDir, 'release-out')
+  const releaseEnv = toolchainEnv(depsStore, releaseCargoTargetDir, { fastVerify: false })
+
+  const { loadAppConfig, loadV5AppVersion, validateV5AppWindowsExecutableMetadata, packZipDirectory } = await loadPackagingLib()
+  const config = await loadAppConfig()
+  const version = await loadV5AppVersion(config)
+
+  const lineSnap = snapshotLineEndingFiles(worktree)
+
+  try {
+    await spawnCmd('npm', ['run', 'build:ui'], { cwd: worktree, env: releaseEnv })
+    await spawnCmd('cargo', ['build', '--release', '--manifest-path', path.join('src-tauri', 'Cargo.toml')], {
+      cwd: worktree,
+      env: releaseEnv,
+    })
+
+    await fsp.rm(releasePackageDir, { recursive: true, force: true })
+    await fsp.rm(releaseOutDir, { recursive: true, force: true })
+    await fsp.mkdir(releasePackageDir, { recursive: true })
+    await fsp.mkdir(releaseOutDir, { recursive: true })
+
+    for (const fileMap of config.profiles.release.files) {
+      const src = resolveMappedSource(worktree, releaseCargoTargetDir, fileMap.from)
+      await copyEntry(src, path.join(releasePackageDir, fileMap.to))
+    }
+
+    await fsp.writeFile(
+      path.join(releasePackageDir, 'fw-app.json'),
+      JSON.stringify(buildPackageManifest(config, version), null, 2) + '\n',
+      'utf8',
+    )
+    await validateV5AppWindowsExecutableMetadata(config, 'release', path.join(releasePackageDir, config.executable))
+
+    const zipName = `${config.id}-${version}-windows.zip`
+    const zipPath = path.join(releaseOutDir, zipName)
+    await fsp.rm(zipPath, { force: true })
+    packZipDirectory(releasePackageDir, zipPath)
+
+    return {
+      appId: config.id,
+      version,
+      zipName,
+      zipPath,
+      sha256: sha256File(zipPath),
+      sizeBytes: fs.statSync(zipPath).size,
+      stageDir: releaseStageDir,
     }
   } finally {
     await cleanupWorktreeIntermediates(worktree)
@@ -949,8 +1046,23 @@ async function cmdTest() {
   }
 }
 
+// package 面向 eucli-run 的产物清单契约：stdout 只承载单行 JSON，失败信息只走 stderr。
+async function runPackageSubcommand() {
+  try {
+    const result = await cmdPackage()
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+  } catch (err) {
+    process.stderr.write(`[cf-adapter] package 失败: ${err?.message || err}\n`)
+    process.exitCode = 1
+  }
+}
+
 async function main() {
   const sub = process.argv[2]
+  if (sub === 'package') {
+    await runPackageSubcommand()
+    return
+  }
   switch (sub) {
     case 'deps':
       await cmdDeps()
