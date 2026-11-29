@@ -40,7 +40,7 @@ function readJsonSync(filePath) {
 }
 
 function loadAppMeta(worktree) {
-  const fwApp = readJsonSync(path.join(worktree, '.fast-window-dev-protocol', 'fw-app.json'))
+  const fwApp = readJsonSync(path.join(worktree, 'fw-app.json'))
   const buildCfg = readJsonSync(path.join(worktree, 'fw-app.build.json'))
   const pkg = readJsonSync(path.join(worktree, 'package.json'))
   const tauriConf = readJsonSync(path.join(worktree, 'src-tauri', 'tauri.conf.json'))
@@ -652,7 +652,7 @@ async function cmdBuild() {
       const dst = path.join(packageDir, fileMap.to)
       await copyEntry(src, dst)
     }
-    const manifestSrc = path.join(worktree, '.fast-window-dev-protocol', 'fw-app.json')
+    const manifestSrc = path.join(worktree, 'fw-app.json')
     await fsp.copyFile(manifestSrc, path.join(packageDir, 'fw-app.json'))
 
     return {
@@ -669,12 +669,12 @@ async function cmdBuild() {
 async function loadPackagingLib() {
   const lib = await import(new URL('../../scripts/lib/v5-app-packaging.mjs', import.meta.url).href)
   const validation = await import(new URL('../../scripts/lib/v5-app-artifact-validation.mjs', import.meta.url).href)
-  const devTool = await import(new URL('../../.fast-window-dev-protocol/fast-window-dev-tool.mjs', import.meta.url).href)
+  const zip = await import(new URL('../../scripts/lib/v5-app-zip.mjs', import.meta.url).href)
   return {
     loadAppConfig: lib.loadAppConfig,
     loadV5AppVersion: lib.loadV5AppVersion,
     validateV5AppWindowsExecutableMetadata: validation.validateV5AppWindowsExecutableMetadata,
-    packZipDirectory: devTool.packZipDirectory,
+    packZipDirectory: zip.packZipDirectory,
   }
 }
 
