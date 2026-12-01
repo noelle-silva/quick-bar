@@ -150,6 +150,10 @@ Quick Bar 保持三个窗口职责分离：
 - Rust 后端负责 Quick Bar 自己的数据读写、按钮登记、健康检查、按钮点击业务处理和结果内容整理。
 - 数据目录会写入 `_meta.json` 和 `_migrations.json`，用于保留后续数据演进基础。
 
+## 多开
+
+同一台机器同时跑多份互不干扰，见 [launch/README.md](launch/README.md)。开发启动用 `npm run tauri:dev`，前端开发服务器端口按启动配置对齐。
+
 ## 开发命令
 
 在仓库根目录可执行：
