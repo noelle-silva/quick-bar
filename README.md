@@ -152,7 +152,8 @@ Quick Bar 保持三个窗口职责分离：
 
 ## 多开
 
-同一台机器同时跑多份互不干扰，见 [launch/README.md](launch/README.md)。开发启动用 `pnpm run tauri:dev`，前端开发服务器端口按启动配置对齐。
+同一台机器同时跑多份互不干扰，见 [launch/README.md](launch/README.md)。
+把编译产物、发版包放到别处开发见 [dev/README.md](dev/README.md)。开发启动用 `pnpm run tauri:dev`，前端开发服务器端口按启动配置对齐。
 
 ## 开发命令
 

@@ -30,8 +30,7 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "../assets/": "assets",
-      "target/resources/selection-runtime/": "selection-runtime"
+      "../assets/": "assets"
     },
     "icon": [
       "icons/32x32.png",

@@ -3,12 +3,10 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { LAUNCH_CONFIG_FILE, launchConfigPath } from './lib/launch-config.mjs'
+import { resolveBuildLocations, rootDir } from './lib/build-locations.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const appDir = path.resolve(__dirname, '..')
-const targetDir = process.env.CARGO_TARGET_DIR
-  ? path.resolve(process.env.CARGO_TARGET_DIR)
-  : path.join(appDir, 'src-tauri', 'target')
+const targetDir = resolveBuildLocations().rustTargetDir
 const require = createRequire(import.meta.url)
 
 const runtimeDirName = 'selection-runtime'
@@ -17,7 +15,7 @@ async function copySelectionRuntime(target) {
   const runtimeDir = path.join(target, runtimeDirName)
   const nodeDir = path.join(runtimeDir, 'node')
   const modulesDir = path.join(runtimeDir, 'node_modules')
-  const selectionHookDir = path.dirname(require.resolve('selection-hook', { paths: [appDir] }))
+  const selectionHookDir = path.dirname(require.resolve('selection-hook', { paths: [rootDir] }))
   const nodeGypBuildDir = path.dirname(require.resolve('node-gyp-build', { paths: [selectionHookDir] }))
 
   if (process.platform !== 'win32') {
@@ -44,13 +42,12 @@ async function copySelectionHookPackage(sourceDir, targetDir) {
 async function copyAssets(target) {
   await fs.rm(path.join(target, 'assets'), { recursive: true, force: true })
   await fs.mkdir(target, { recursive: true })
-  await fs.cp(path.join(appDir, 'assets'), path.join(target, 'assets'), { recursive: true })
+  await fs.cp(path.join(rootDir, 'assets'), path.join(target, 'assets'), { recursive: true })
 }
 
 for (const target of [...new Set([
   path.join(targetDir, 'debug'),
   path.join(targetDir, 'resources'),
-  path.join(appDir, 'src-tauri', 'target', 'resources'),
 ])]) {
   await copyAssets(target)
   await copySelectionRuntime(target)
