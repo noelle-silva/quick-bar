@@ -152,23 +152,23 @@ Quick Bar 保持三个窗口职责分离：
 
 ## 多开
 
-同一台机器同时跑多份互不干扰，见 [launch/README.md](launch/README.md)。开发启动用 `npm run tauri:dev`，前端开发服务器端口按启动配置对齐。
+同一台机器同时跑多份互不干扰，见 [launch/README.md](launch/README.md)。开发启动用 `pnpm run tauri:dev`，前端开发服务器端口按启动配置对齐。
 
 ## 开发命令
 
 在仓库根目录可执行：
 
 ```powershell
-npm run build:ui
-npm exec -- tsc --noEmit
+pnpm run build:ui
+pnpm exec tsc --noEmit
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
 ## 构建命令
 
 ```powershell
-npm run build:app:dev
-npm run build:app
+pnpm run build:app:dev
+pnpm run build:app
 ```
 
 `build:app:dev` 用于生成本地开发版应用容器，`build:app` 用于生成本地正式版应用容器。

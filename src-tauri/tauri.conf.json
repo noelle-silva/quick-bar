@@ -4,9 +4,9 @@
   "version": "0.1.4",
   "identifier": "com.fastwindow.quickbar",
   "build": {
-    "beforeDevCommand": "npm run build:resources && npm run dev",
+    "beforeDevCommand": "pnpm run build:resources && pnpm run dev",
     "devUrl": "http://127.0.0.1:1443",
-    "beforeBuildCommand": "npm run build:ui",
+    "beforeBuildCommand": "pnpm run build:ui",
     "frontendDist": "../dist"
   },
   "app": {
